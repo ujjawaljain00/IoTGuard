@@ -105,6 +105,29 @@ class ScanResponse(BaseModel):
     devices_found: int
 
 
+class ScanOut(BaseModel):
+    """Serialised Scan session for API responses."""
+
+    id: int
+    network_cidr: str
+    status: str
+    devices_found: int
+    started_at: datetime
+    completed_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ScanDetailOut(ScanOut):
+    """Scan details including the discovered devices."""
+
+    # Using 'Any' here temporarily to avoid circular reference, 
+    # will type hint as list[DeviceOut] in endpoint or with update_forward_refs
+    devices: list[Any] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Device
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -120,6 +143,7 @@ class DeviceOut(BaseModel):
     """
 
     id: int
+    scan_id: int
     ip_address: str
     mac_address: Optional[str] = None
     hostname: Optional[str] = None
@@ -286,7 +310,11 @@ class DashboardResponse(BaseModel):
     )
     latest_scan: Optional[datetime] = Field(
         None,
-        description="Timestamp of the most recently discovered device (proxy for last scan)",
+        description="Timestamp of the latest scan",
+    )
+    latest_scan_id: Optional[int] = Field(
+        None,
+        description="ID of the latest scan",
     )
 
 

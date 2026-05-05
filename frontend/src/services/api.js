@@ -88,3 +88,15 @@ export const fetchReports = async () => {
   if (!res.ok) throw new Error('Failed to fetch reports');
   return res.json();
 };
+
+export const fetchScans = async () => {
+  const res = await fetch('/api/scans');
+  if (!res.ok) throw new Error('Failed to fetch scans');
+  return res.json();
+};
+
+export const fetchScanDetails = async (scanId) => {
+  const res = await fetch(`/api/scans/${scanId}`);
+  if (!res.ok) throw new Error('Failed to fetch scan details');
+  return res.json();
+};

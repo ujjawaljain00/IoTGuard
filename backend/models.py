@@ -37,12 +37,62 @@ from database import Base
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+#  Scan
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class Scan(Base):
+    """
+    Represents a single network scan session.
+
+    Columns:
+        id            — Auto-incrementing primary key.
+        network_cidr  — The target network range (e.g., "192.168.1.0/24").
+        status        — Current status: "running", "completed", "failed".
+        started_at    — UTC timestamp when the scan started.
+        completed_at  — UTC timestamp when the scan finished.
+        devices_found — Number of devices discovered in this scan.
+
+    Relationships:
+        devices       — The devices discovered during this specific scan.
+    """
+
+    __tablename__ = "scans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    network_cidr: Mapped[str] = mapped_column(String(45), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="running")
+    devices_found: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    completed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # ── Relationships ─────────────────────────────────────────────────────────
+    devices: Mapped[list["Device"]] = relationship(
+        "Device",
+        back_populates="scan",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+    def __repr__(self) -> str:
+        return f"<Scan id={self.id} network={self.network_cidr} status={self.status}>"
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 #  Device
 # ═══════════════════════════════════════════════════════════════════════════════
 
 class Device(Base):
     """
-    Represents a single network endpoint discovered during a scan.
+    Represents a single network endpoint discovered during a specific scan.
+    Note: Devices are now per-scan snapshots, so ip_address is not unique globally.
 
     Columns:
         id            — Auto-incrementing primary key.
@@ -58,12 +108,19 @@ class Device(Base):
     Relationships:
         anomaly_events — Zero-or-more AnomalyEvent records linked to this device.
         reports        — Zero-or-more Report records linked to this device.
+        scan           — The Scan session this device belongs to.
     """
 
     __tablename__ = "devices"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    ip_address: Mapped[str] = mapped_column(String(45), unique=True, nullable=False, index=True)
+    scan_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("scans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    ip_address: Mapped[str] = mapped_column(String(45), nullable=False, index=True)
     mac_address: Mapped[Optional[str]] = mapped_column(String(17), nullable=True)
     hostname: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     os_fingerprint: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -85,6 +142,11 @@ class Device(Base):
     )
 
     # ── Relationships ─────────────────────────────────────────────────────────
+    scan: Mapped["Scan"] = relationship(
+        "Scan",
+        back_populates="devices",
+        lazy="selectin",
+    )
     anomaly_events: Mapped[list["AnomalyEvent"]] = relationship(
         "AnomalyEvent",
         back_populates="device",

@@ -42,7 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # ── Internal imports ──────────────────────────────────────────────────────────
 from core.config import settings
 from database import AsyncSessionLocal, get_session, init_db
-from models import AnomalyEvent, Device, Report
+from models import AnomalyEvent, Device, Report, Scan
 from schemas import (
     AnalyzeResponse,
     AnomalyEventOut,
@@ -53,6 +53,8 @@ from schemas import (
     ReportOut,
     ScanRequest,
     ScanResponse,
+    ScanOut,
+    ScanDetailOut,
 )
 from services import ml_engine, scanner
 from services.llm_agents import run_dual_agent_analysis
@@ -199,6 +201,14 @@ async def _run_background_scan(network_cidr: str) -> None:
     """
     logger.info("🔍  Background scan started for network: %s", network_cidr)
 
+    # Create Scan record
+    async with AsyncSessionLocal() as db:
+        scan = Scan(network_cidr=network_cidr, status="running")
+        db.add(scan)
+        await db.commit()
+        await db.refresh(scan)
+        scan_id = scan.id
+
     # Notify the frontend immediately that scanning has begun
     await alert_queue.put(
         {
@@ -220,34 +230,37 @@ async def _run_background_scan(network_cidr: str) -> None:
                 "message": f"Scan failed: {exc}",
             }
         )
+        async with AsyncSessionLocal() as db:
+            result = await db.execute(select(Scan).where(Scan.id == scan_id))
+            scan_obj = result.scalar_one()
+            scan_obj.status = "failed"
+            scan_obj.completed_at = datetime.now(timezone.utc)
+            await db.commit()
         return
 
     persisted_ids = []
     
     async with AsyncSessionLocal() as db:
         for raw in raw_devices:
-            # Upsert: update if IP already known, otherwise insert
-            result = await db.execute(select(Device).where(Device.ip_address == raw["ip"]))
-            device: Device | None = result.scalar_one_or_none()
-
-            if device is None:
-                device = Device(
-                    ip_address=raw["ip"],
-                    mac_address=raw.get("mac"),
-                    os_fingerprint=raw.get("os"),
-                    open_ports=json.dumps(raw.get("open_ports", [])),
-                    hostname=raw.get("hostname"),
-                )
-                db.add(device)
-            else:
-                device.mac_address = raw.get("mac", device.mac_address)
-                device.os_fingerprint = raw.get("os", device.os_fingerprint)
-                device.open_ports = json.dumps(raw.get("open_ports", []))
-                device.last_seen_at = datetime.now(timezone.utc)
-            
+            # Create a new snapshot for this scan
+            device = Device(
+                scan_id=scan_id,
+                ip_address=raw["ip"],
+                mac_address=raw.get("mac"),
+                os_fingerprint=raw.get("os"),
+                open_ports=json.dumps(raw.get("open_ports", [])),
+                hostname=raw.get("hostname"),
+            )
+            db.add(device)
             await db.flush()
             persisted_ids.append(device.id)
 
+        # Update scan status
+        result = await db.execute(select(Scan).where(Scan.id == scan_id))
+        scan_obj = result.scalar_one()
+        scan_obj.status = "completed"
+        scan_obj.completed_at = datetime.now(timezone.utc)
+        scan_obj.devices_found = len(persisted_ids)
         await db.commit()
 
     async with AsyncSessionLocal() as db:
@@ -328,14 +341,57 @@ async def trigger_scan(
 )
 async def list_devices(db: AsyncSession = Depends(get_session)) -> list[Device]:
     """
-    Return every device that has been discovered and stored in the local DB.
+    Return devices that were discovered during the most recent completed scan.
     The `open_ports` column is stored as a JSON string; Pydantic will handle
     deserialisation via the `DeviceOut` schema's validator.
     """
-    result = await db.execute(select(Device).order_by(Device.discovered_at.desc()))
+    latest_scan_result = await db.execute(
+        select(Scan).where(Scan.status == "completed").order_by(Scan.started_at.desc()).limit(1)
+    )
+    latest_scan = latest_scan_result.scalar_one_or_none()
+    
+    if not latest_scan:
+        logger.info("📋  Returning 0 device(s) - no completed scans found.")
+        return []
+
+    result = await db.execute(
+        select(Device).where(Device.scan_id == latest_scan.id).order_by(Device.discovered_at.desc())
+    )
     devices = result.scalars().all()
-    logger.info("📋  Returning %d device(s)", len(devices))
+    logger.info("📋  Returning %d device(s) for scan %d", len(devices), latest_scan.id)
     return list(devices)
+
+
+# ── GET /api/scans ─────────────────────────────────────────────────────────────
+@app.get(
+    "/api/scans",
+    response_model=list[ScanOut],
+    summary="List all network scans",
+    tags=["Scanning"],
+)
+async def list_scans(db: AsyncSession = Depends(get_session)) -> list[Scan]:
+    """Return all historical scan sessions."""
+    result = await db.execute(select(Scan).order_by(Scan.started_at.desc()))
+    scans = result.scalars().all()
+    return list(scans)
+
+
+# ── GET /api/scans/{scan_id} ───────────────────────────────────────────────────
+@app.get(
+    "/api/scans/{scan_id}",
+    response_model=ScanDetailOut,
+    summary="Get details of a specific scan",
+    tags=["Scanning"],
+)
+async def get_scan(scan_id: int, db: AsyncSession = Depends(get_session)) -> Scan:
+    """Return a specific scan and the devices found during it."""
+    result = await db.execute(select(Scan).where(Scan.id == scan_id))
+    scan = result.scalar_one_or_none()
+    
+    if not scan:
+        raise HTTPException(status_code=404, detail="Scan not found")
+        
+    return scan
 
 
 # ── POST /api/ml/train ─────────────────────────────────────────────────────────
@@ -675,16 +731,18 @@ async def dashboard(
         )
     ).scalar_one()
 
-    latest_scan = (
-        await db.execute(select(sa_func.max(Device.discovered_at)))
-    ).scalar_one()
+    latest_scan_result = await db.execute(
+        select(Scan).where(Scan.status == "completed").order_by(Scan.started_at.desc()).limit(1)
+    )
+    latest_scan_obj = latest_scan_result.scalar_one_or_none()
 
     return DashboardResponse(
         total_devices=total_devices,
         total_reports=total_reports,
         total_anomalies=total_anomalies,
         unacked_anomalies=unacked_anomalies,
-        latest_scan=latest_scan,
+        latest_scan=latest_scan_obj.started_at if latest_scan_obj else None,
+        latest_scan_id=latest_scan_obj.id if latest_scan_obj else None,
     )
 
 

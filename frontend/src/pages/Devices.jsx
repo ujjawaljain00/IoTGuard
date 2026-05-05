@@ -18,8 +18,8 @@ const Devices = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-headline-md text-text-heading">Connected Devices</h1>
-          <p className="text-muted mt-1 font-body">Manage and review everything on your network.</p>
+          <h1 className="text-headline-md text-text-heading">Active Devices</h1>
+          <p className="text-muted mt-1 font-body">Manage and review devices from your latest network scan.</p>
         </div>
         <span className="bg-primary/10 text-primary px-3 py-1 text-sm font-display font-bold border border-primary/20 tracking-wider">
           {devices?.length || 0} TOTAL

@@ -1,11 +1,12 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Shield, FileText, Smartphone, X, Terminal } from 'lucide-react';
+import { LayoutDashboard, Shield, FileText, Smartphone, X, Terminal, History } from 'lucide-react';
 
 const Sidebar = ({ isOpen, toggleSidebar }) => {
   const navItems = [
     { name: 'DASHBOARD', icon: LayoutDashboard, path: '/dashboard' },
     { name: 'DEVICES', icon: Smartphone, path: '/devices' },
+    { name: 'HISTORY', icon: History, path: '/history' },
     { name: 'REPORTS', icon: FileText, path: '/reports' },
     { name: 'ARCHITECTURE', icon: Shield, path: '/architecture' },
   ];

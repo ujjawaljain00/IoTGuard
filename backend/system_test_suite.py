@@ -88,6 +88,29 @@ async def test_list_devices():
     return data
 
 
+async def test_list_scans():
+    t = time.perf_counter()
+    async with httpx.AsyncClient(timeout=10) as c:
+        r = await c.get(f"{BASE}/api/scans")
+    ms = (time.perf_counter() - t) * 1000
+    data = r.json()
+    record("API", "GET /api/scans", r.status_code == 200 and isinstance(data, list),
+           f"count={len(data)}", ms)
+    return data
+
+
+async def test_get_scan(scan_id: int):
+    t = time.perf_counter()
+    async with httpx.AsyncClient(timeout=10) as c:
+        r = await c.get(f"{BASE}/api/scans/{scan_id}")
+    ms = (time.perf_counter() - t) * 1000
+    data = r.json()
+    has_devices = "devices" in data
+    record("API", f"GET /api/scans/{scan_id}", r.status_code == 200 and has_devices,
+           f"status={data.get('status')} devices={data.get('devices_found')}", ms)
+    return data
+
+
 async def test_get_device(device_id: int):
     t = time.perf_counter()
     async with httpx.AsyncClient(timeout=10) as c:
@@ -519,6 +542,10 @@ async def main():
     device_id = devices[0]["id"] if devices else None
     if device_id:
         await test_get_device(device_id)
+
+    scans = await test_list_scans()
+    if scans:
+        await test_get_scan(scans[0]["id"])
 
     reports = await test_list_reports()
     if reports:

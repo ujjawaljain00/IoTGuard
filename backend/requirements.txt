@@ -1,0 +1,26 @@
+# IoTGuard Backend — Python dependencies
+# Install with: pip install -r requirements.txt
+# Tested on Python 3.10 / 3.11 / 3.12
+
+# ── Web Framework ─────────────────────────────────────────────────────────────
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+
+# ── Database ──────────────────────────────────────────────────────────────────
+sqlalchemy==2.0.36
+aiosqlite==0.20.0          # Async SQLite driver required by SQLAlchemy async engine
+
+# ── Settings ──────────────────────────────────────────────────────────────────
+pydantic==2.10.1
+pydantic-settings==2.6.1
+
+# ── HTTP Client (Ollama calls) ────────────────────────────────────────────────
+httpx==0.27.2
+
+# ── Machine Learning ──────────────────────────────────────────────────────────
+scikit-learn==1.5.2
+numpy==1.26.4
+joblib==1.4.2              # Model serialisation (bundled with scikit-learn but pinned)
+
+# ── Network Scanning ──────────────────────────────────────────────────────────
+python-nmap==0.7.1

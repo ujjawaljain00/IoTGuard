@@ -1,0 +1,390 @@
+@import "tailwindcss";
+
+/* ===================================================================
+   CYBER AMBER — Design Token System
+   IoTGuard Dark-Mode Command Center Theme
+   =================================================================== */
+
+@theme {
+  /* ── Primary Palette ─────────────────────────────────────────────── */
+  --color-primary:          #ffb347;
+  --color-primary-dim:      #ffb95a;
+  --color-primary-bright:   #ffd7a9;
+  --color-primary-container:#ffb347;
+  --color-on-primary:       #000000;
+  --color-on-primary-container: #704700;
+
+  /* ── Secondary / Highlight ───────────────────────────────────────── */
+  --color-secondary:        #f59e0b;
+  --color-secondary-dim:    #ee9800;
+  --color-on-secondary:     #000000;
+
+  /* ── Neutral / Muted ─────────────────────────────────────────────── */
+  --color-muted:            #888888;
+  --color-muted-dim:        #666666;
+
+  /* ── Surface / Elevation ─────────────────────────────────────────── */
+  --color-surface-0:        #000000;  /* Level 0 — Background */
+  --color-surface-1:        #121212;  /* Level 1 — Panels */
+  --color-surface-2:        #1E1E1E;  /* Level 2 — Popovers */
+  --color-surface-border:   #2A2A2A;  /* Borders between surfaces */
+  --color-surface-divider:  #1a1a1a;  /* Thin dividers in tables */
+
+  /* ── Text on dark backgrounds ────────────────────────────────────── */
+  --color-text-primary:     #e3e2e2;
+  --color-text-secondary:   #888888;
+  --color-text-heading:     #ffd7a9;
+
+  /* ── Semantic / Status ───────────────────────────────────────────── */
+  --color-status-safe:      #22c55e;
+  --color-status-warning:   #f59e0b;
+  --color-status-critical:  #ef4444;
+
+  --color-error:            #ffb4ab;
+  --color-error-container:  #93000a;
+  --color-on-error:         #690005;
+
+  /* ── Font families ───────────────────────────────────────────────── */
+  --font-display:           'Space Grotesk', sans-serif;
+  --font-body:              'Inter', sans-serif;
+
+  /* ── Spacing (4px baseline) ──────────────────────────────────────── */
+  --spacing-unit:           4px;
+  --spacing-gutter:         16px;
+  --spacing-margin:         24px;
+}
+
+/* ===================================================================
+   Global Resets & Base Styles
+   =================================================================== */
+
+*, *::before, *::after {
+  border-radius: 0 !important;   /* SHARP corners everywhere */
+}
+
+html {
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  background-color: #000000;
+  color: #e3e2e2;
+  font-family: 'Inter', sans-serif;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+}
+
+/* ===================================================================
+   Typography Presets
+   =================================================================== */
+
+.font-display { font-family: 'Space Grotesk', sans-serif; }
+.font-body    { font-family: 'Inter', sans-serif; }
+
+.text-display-lg {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.text-headline-md {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.text-label-caps {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.text-code-sm {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* ===================================================================
+   Component Tokens
+   =================================================================== */
+
+/* Buttons */
+.btn-primary {
+  background-color: #ffb347;
+  color: #000000;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  padding: 8px 20px;
+  border: none;
+  cursor: pointer;
+  transition: background-color 50ms ease;
+  letter-spacing: 0.02em;
+}
+.btn-primary:hover {
+  background-color: #ffd7a9;
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-ghost {
+  background-color: transparent;
+  color: #ffb347;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  padding: 8px 20px;
+  border: 1px solid #ffb347;
+  cursor: pointer;
+  transition: background-color 50ms ease, color 50ms ease;
+  letter-spacing: 0.02em;
+}
+.btn-ghost:hover {
+  background-color: #ffb347;
+  color: #000000;
+}
+
+/* Cards */
+.card-panel {
+  background-color: #121212;
+  border: none;
+}
+
+.card-outlined {
+  background-color: #000000;
+  border: 1px solid #121212;
+}
+
+/* Inputs */
+input[type="text"],
+input[type="search"],
+input[type="email"],
+input[type="password"],
+textarea {
+  background-color: #000000;
+  color: #e3e2e2;
+  border: 1px solid #121212;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  padding: 8px 12px;
+  outline: none;
+  transition: border-color 50ms ease;
+}
+input[type="text"]:focus,
+input[type="search"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+textarea:focus {
+  border-color: #ffb347;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #666666;
+}
+
+/* Scrollbar theming for dark UI */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+::-webkit-scrollbar-thumb {
+  background: #2A2A2A;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #ffb347;
+}
+
+/* Focus glow — replaces shadow-based focus rings */
+.focus-glow:focus,
+.focus-glow:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px #ffb347;
+}
+
+/* Selection highlight */
+::selection {
+  background: #ffb347;
+  color: #000000;
+}
+
+/* ===================================================================
+   Utility Animations
+   =================================================================== */
+
+@keyframes pulse-amber {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes scan-line {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.animate-pulse-amber {
+  animation: pulse-amber 2s ease-in-out infinite;
+}
+
+/* ===================================================================
+   Landing Page — Atmospheric Effects
+   =================================================================== */
+
+.bg-overlay {
+  position: fixed;
+  inset: 0;
+  background: 
+    linear-gradient(rgba(255, 179, 71, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 179, 71, 0.04) 1px, transparent 1px),
+    radial-gradient(circle at center, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.95) 100%);
+  background-size: 50px 50px, 50px 50px, 100% 100%;
+  z-index: -2;
+  pointer-events: none;
+}
+
+.bg-grid-glow {
+  position: fixed;
+  inset: 0;
+  background: 
+    linear-gradient(rgba(255, 179, 71, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 179, 71, 0.08) 1px, transparent 1px);
+  background-size: 100px 100px, 100px 100px;
+  filter: blur(3px);
+  z-index: -3;
+  pointer-events: none;
+}
+
+.digital-rain {
+  position: fixed;
+  inset: 0;
+  background-image: repeating-linear-gradient(0deg, transparent, transparent 10px, rgba(255, 179, 71, 0.015) 10px, rgba(255, 179, 71, 0.015) 20px);
+  animation: rain 20s linear infinite;
+  z-index: -1;
+  pointer-events: none;
+}
+
+@keyframes rain {
+  0% { background-position: 0 0; }
+  100% { background-position: 0 1000px; }
+}
+
+.tech-schematic-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 300px;
+  height: 300px;
+  opacity: 0.15;
+  pointer-events: none;
+  z-index: -1;
+  background-image: 
+    radial-gradient(circle at 10px 10px, #ffb347 2px, transparent 2px), 
+    linear-gradient(to right, #ffb347 1px, transparent 1px), 
+    linear-gradient(to bottom, #ffb347 1px, transparent 1px);
+  background-size: 40px 40px, 40px 40px, 40px 40px;
+  mask-image: radial-gradient(circle at top left, black, transparent 70%);
+  -webkit-mask-image: radial-gradient(circle at top left, black, transparent 70%);
+}
+
+.tech-schematic-bottom {
+  position: fixed;
+  top: auto;
+  bottom: 0;
+  right: 0;
+  width: 400px;
+  height: 400px;
+  opacity: 0.1;
+  pointer-events: none;
+  z-index: -1;
+  background-image: 
+    radial-gradient(circle at 10px 10px, #ffb347 2px, transparent 2px), 
+    linear-gradient(to right, #ffb347 1px, transparent 1px), 
+    linear-gradient(to bottom, #ffb347 1px, transparent 1px);
+  background-size: 50px 50px, 50px 50px, 50px 50px;
+  transform: rotate(180deg);
+  mask-image: radial-gradient(circle at bottom right, black, transparent 60%);
+  -webkit-mask-image: radial-gradient(circle at bottom right, black, transparent 60%);
+}
+
+.scan-line {
+  width: 100%;
+  height: 100px;
+  background: linear-gradient(to bottom, transparent, rgba(255, 179, 71, 0.05), transparent);
+  position: fixed;
+  top: -100px;
+  left: 0;
+  animation: scan 8s linear infinite;
+  z-index: 20;
+  pointer-events: none;
+}
+
+@keyframes scan {
+  0% { top: -100px; }
+  100% { top: 100%; }
+}
+
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 300, "GRAD" 0, "opsz" 24;
+}
+
+.tech-border {
+  position: relative;
+  border: 1px solid rgba(255, 179, 71, 0.1);
+}
+
+.tech-border::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 10px;
+  height: 10px;
+  border-top: 2px solid #ffb347;
+  border-left: 2px solid #ffb347;
+}
+
+.tech-border::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  width: 10px;
+  height: 10px;
+  border-bottom: 2px solid #ffb347;
+  border-right: 2px solid #ffb347;
+}
+
+.terminal-header {
+  background: rgba(255, 179, 71, 0.05);
+  border-bottom: 1px solid rgba(255, 179, 71, 0.1);
+  padding: 4px 12px;
+  font-family: 'Space Grotesk', monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+  display: flex;
+  justify-content: space-between;
+  color: #ffb347;
+}
+
+.bg-data-pattern {
+  position: fixed;
+  color: rgba(255, 179, 71, 0.05);
+  font-family: 'Space Grotesk', monospace;
+  font-size: 8px;
+  pointer-events: none;
+  z-index: -1;
+}

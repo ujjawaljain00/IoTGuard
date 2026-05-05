@@ -12,22 +12,33 @@ const Layout = () => {
   useWebSocket();
 
   return (
-    <div className="flex h-screen bg-surface-0 overflow-hidden">
+    <div className="flex h-screen bg-surface-0 overflow-hidden relative">
+      {/* HUD Atmosphere Effects */}
+      <div className="bg-overlay"></div>
+      <div className="bg-grid-glow"></div>
+      <div className="digital-rain"></div>
+      <div className="tech-schematic-top"></div>
+      <div className="tech-schematic-bottom"></div>
+      <div className="scan-line"></div>
+      
       <Toaster 
         position="top-right"
         toastOptions={{
           style: {
-            background: '#1E1E1E',
+            background: '#0a1428',
             color: '#e3e2e2',
-            border: '1px solid #2A2A2A',
-            fontFamily: "'Inter', sans-serif",
+            border: '1px solid #1a2a47',
+            fontFamily: "'Space Grotesk', sans-serif",
             fontSize: '14px',
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em',
+            borderRadius: '0',
           },
           success: {
-            iconTheme: { primary: '#22c55e', secondary: '#000000' },
+            iconTheme: { primary: '#10b981', secondary: '#000000' },
           },
           error: {
-            iconTheme: { primary: '#ef4444', secondary: '#000000' },
+            iconTheme: { primary: '#f43f5e', secondary: '#000000' },
           },
         }}
       />

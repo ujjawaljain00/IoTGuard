@@ -118,14 +118,6 @@ class ScanOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class ScanDetailOut(ScanOut):
-    """Scan details including the discovered devices."""
-
-    # Using 'Any' here temporarily to avoid circular reference, 
-    # will type hint as list[DeviceOut] in endpoint or with update_forward_refs
-    devices: list[Any] = Field(default_factory=list)
-
-    model_config = ConfigDict(from_attributes=True)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -148,6 +140,8 @@ class DeviceOut(BaseModel):
     mac_address: Optional[str] = None
     hostname: Optional[str] = None
     os_fingerprint: Optional[str] = None
+    device_type: Optional[str] = None
+    os_version: Optional[str] = None
     open_ports: list[PortInfo] = Field(default_factory=list)
     discovered_at: datetime
     last_seen_at: datetime
@@ -174,6 +168,14 @@ class DeviceOut(BaseModel):
         if isinstance(v, list):
             return v
         return []
+
+
+class ScanDetailOut(ScanOut):
+    """Scan details including the discovered devices."""
+
+    devices: list[DeviceDetailOut] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

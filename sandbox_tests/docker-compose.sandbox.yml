@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  # ── Target 1: "Safe" patched web server ──────────────────────────────
+  safe-web:
+    image: nginx:alpine
+    container_name: iotguard_safe_web
+    networks:
+      iot_net:
+        ipv4_address: 172.20.0.10
+    restart: unless-stopped
+
+  # ── Target 2: "Vulnerable" legacy device (DVWA) ──────────────────────
+  vulnerable-device:
+    image: vulnerables/web-dvwa
+    container_name: iotguard_vuln_device
+    networks:
+      iot_net:
+        ipv4_address: 172.20.0.20
+    restart: unless-stopped
+
+  # ── Target 3: IoT Smart Sensor (MQTT Broker) ─────────────────────────
+  smart-sensor:
+    image: eclipse-mosquitto
+    container_name: iotguard_mqtt_sensor
+    networks:
+      iot_net:
+        ipv4_address: 172.20.0.30
+    volumes:
+      - ./config/mosquitto.conf:/mosquitto/config/mosquitto.conf
+    restart: unless-stopped
+
+  # ── Target 4: FTP Server (simulates legacy file share) ───────────────
+  ftp-server:
+    image: stilliard/pure-ftpd
+    container_name: iotguard_ftp_server
+    environment:
+      - PUBLICHOST=172.20.0.40
+      - FTP_USER_NAME=testuser
+      - FTP_USER_PASS=testpass
+      - FTP_USER_HOME=/home/ftpusers/testuser
+    networks:
+      iot_net:
+        ipv4_address: 172.20.0.40
+    restart: unless-stopped
+
+  # ── Target 5: SSH honeypot / open SSH service ─────────────────────────
+  ssh-device:
+    image: lscr.io/linuxserver/openssh-server
+    container_name: iotguard_ssh_device
+    environment:
+      - PASSWORD_ACCESS=true
+      - USER_PASSWORD=weakpassword
+      - USER_NAME=admin
+    networks:
+      iot_net:
+        ipv4_address: 172.20.0.50
+    restart: unless-stopped
+
+networks:
+  iot_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24

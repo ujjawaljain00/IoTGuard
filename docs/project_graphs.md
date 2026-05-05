@@ -31,21 +31,21 @@ graph TD
     end
 
     %% Flow
-    Client <-->|REST & WebSockets| API
+    Client <->|REST & WebSockets| API
     
     API -->|Auto-detect IP| NetUtils
     NetUtils --> IPConfig
     
     API -->|Trigger Scan| Scanner
-    Scanner <--> Nmap
+    Scanner <-> Nmap
     Scanner -->|Upsert Devices| DB
     
     API -->|Score / Train| MLEngine
-    MLEngine <--> IFModel
+    MLEngine <-> IFModel
     MLEngine -->|Write Anomalies| DB
     
     API -->|Analyze| LLMAgents
-    LLMAgents <-->|Generate Chains| Ollama
+    LLMAgents <->|Generate Chains| Ollama
     LLMAgents -->|Write Reports| DB
 ```
 
@@ -101,8 +101,8 @@ sequenceDiagram
     actor User
     participant API as main.py (FastAPI)
     participant ML as ml_engine.py
-    participant Red as Attacker Agent<br/>(qwen2.5-coder)
-    participant Blue as Defender Agent<br/>(qwen2.5:3b)
+    participant Red as "Attacker Agent<br>(qwen2.5-coder)"
+    participant Blue as "Defender Agent<br>(qwen2.5:3b)"
     participant DB as SQLite
     
     User->>API: POST /api/analyze/{device_id}

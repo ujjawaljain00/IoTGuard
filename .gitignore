@@ -55,3 +55,8 @@ data/*.db
 # Environment variables
 .env
 *.env
+
+# Sandbox Tests
+sandbox_tests/data/
+sandbox_tests/results/
+sandbox_tests/reports/

@@ -50,9 +50,12 @@ const RecentAlerts = ({ alerts }) => {
               </p>
               <div className="flex items-center gap-4 mt-2">
                 <span className="text-xs text-muted-dim font-display">{alert.time}</span>
-                <button className="text-xs font-display font-bold text-primary hover:text-primary-bright flex items-center gap-1 tracking-wider uppercase transition-colors duration-[50ms]">
+                <Link 
+                  to={`/reports#device-${alert.device_id}`}
+                  className="text-xs font-display font-bold text-primary hover:text-primary-bright flex items-center gap-1 tracking-wider uppercase transition-colors duration-[50ms]"
+                >
                   Fix it <ArrowRight className="w-3 h-3" />
-                </button>
+                </Link>
               </div>
             </div>
           </div>

@@ -124,6 +124,8 @@ class Device(Base):
     mac_address: Mapped[Optional[str]] = mapped_column(String(17), nullable=True)
     hostname: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     os_fingerprint: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    device_type: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    os_version: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
 
     # Stored as a JSON string: "[{"port": 22, "proto": "tcp", ...}, ...]"
     # Use the `ports` property below for convenient access.

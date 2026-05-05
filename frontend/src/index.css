@@ -25,10 +25,10 @@
 
   /* ── Surface / Elevation ─────────────────────────────────────────── */
   --color-surface-0:        #000000;  /* Level 0 — Background */
-  --color-surface-1:        #121212;  /* Level 1 — Panels */
-  --color-surface-2:        #1E1E1E;  /* Level 2 — Popovers */
-  --color-surface-border:   #2A2A2A;  /* Borders between surfaces */
-  --color-surface-divider:  #1a1a1a;  /* Thin dividers in tables */
+  --color-surface-1:        #050a14;  /* Level 1 — Deep Charcoal Navy */
+  --color-surface-2:        #0a1428;  /* Level 2 — Popovers/Hover */
+  --color-surface-border:   #1a2a47;  /* Borders between surfaces */
+  --color-surface-divider:  #101a2c;  /* Thin dividers in tables */
 
   /* ── Text on dark backgrounds ────────────────────────────────────── */
   --color-text-primary:     #e3e2e2;
@@ -36,9 +36,9 @@
   --color-text-heading:     #ffd7a9;
 
   /* ── Semantic / Status ───────────────────────────────────────────── */
-  --color-status-safe:      #22c55e;
+  --color-status-safe:      #10b981;  /* Emerald Green */
   --color-status-warning:   #f59e0b;
-  --color-status-critical:  #ef4444;
+  --color-status-critical:  #f43f5e;  /* Rose Red */
 
   --color-error:            #ffb4ab;
   --color-error-container:  #93000a;
@@ -387,4 +387,94 @@ textarea::placeholder {
   font-size: 8px;
   pointer-events: none;
   z-index: -1;
+}
+
+/* ===================================================================
+   Report Content — Markdown Rendered Styles
+   =================================================================== */
+
+.report-content {
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 1.75;
+  color: #e3e2e2;
+}
+
+.report-content h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffd7a9;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-top: 24px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 179, 71, 0.15);
+}
+
+.report-content h3:first-child {
+  margin-top: 0;
+}
+
+.report-content strong {
+  color: #ffb347;
+  font-weight: 600;
+}
+
+.report-content ul,
+.report-content ol {
+  padding-left: 20px;
+  margin: 8px 0;
+}
+
+.report-content li {
+  margin-bottom: 6px;
+  position: relative;
+}
+
+.report-content ul li::marker {
+  color: #ffb347;
+}
+
+.report-content ol li::marker {
+  color: #ffb347;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+}
+
+.report-content p {
+  margin: 8px 0;
+}
+
+.report-content code {
+  background: rgba(255, 179, 71, 0.08);
+  color: #ffd7a9;
+  padding: 2px 6px;
+  font-family: 'Space Grotesk', monospace;
+  font-size: 12px;
+  border: 1px solid rgba(255, 179, 71, 0.1);
+}
+
+.report-content pre {
+  background: #000000;
+  border: 1px solid rgba(255, 179, 71, 0.1);
+  padding: 12px 16px;
+  margin: 12px 0;
+  overflow-x: auto;
+  font-family: 'Space Grotesk', monospace;
+  font-size: 12px;
+  color: #e3e2e2;
+}
+
+.report-content pre code {
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+.report-content hr {
+  border: none;
+  border-top: 1px solid rgba(255, 179, 71, 0.1);
+  margin: 16px 0;
 }

@@ -248,6 +248,8 @@ async def _run_background_scan(network_cidr: str) -> None:
                 ip_address=raw["ip"],
                 mac_address=raw.get("mac"),
                 os_fingerprint=raw.get("os"),
+                device_type=raw.get("device_type"),
+                os_version=raw.get("os_version"),
                 open_ports=json.dumps(raw.get("open_ports", [])),
                 hostname=raw.get("hostname"),
             )
@@ -335,7 +337,7 @@ async def trigger_scan(
 # ── GET /api/devices ───────────────────────────────────────────────────────────
 @app.get(
     "/api/devices",
-    response_model=list[DeviceOut],
+    response_model=list[DeviceDetailOut],
     summary="List all discovered devices",
     tags=["Devices"],
 )
@@ -711,9 +713,19 @@ async def dashboard(
     - Total / unacknowledged anomaly events
     - Timestamp of the latest scan (most recent ``discovered_at``)
     """
-    total_devices = (
-        await db.execute(select(sa_func.count(Device.id)))
-    ).scalar_one()
+    latest_scan_result = await db.execute(
+        select(Scan).where(Scan.status == "completed").order_by(Scan.started_at.desc()).limit(1)
+    )
+    latest_scan_obj = latest_scan_result.scalar_one_or_none()
+
+    if latest_scan_obj:
+        total_devices = (
+            await db.execute(
+                select(sa_func.count(Device.id)).where(Device.scan_id == latest_scan_obj.id)
+            )
+        ).scalar_one()
+    else:
+        total_devices = 0
 
     total_reports = (
         await db.execute(select(sa_func.count(Report.id)))
@@ -730,11 +742,6 @@ async def dashboard(
             )
         )
     ).scalar_one()
-
-    latest_scan_result = await db.execute(
-        select(Scan).where(Scan.status == "completed").order_by(Scan.started_at.desc()).limit(1)
-    )
-    latest_scan_obj = latest_scan_result.scalar_one_or_none()
 
     return DashboardResponse(
         total_devices=total_devices,

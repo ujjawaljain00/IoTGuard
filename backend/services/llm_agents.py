@@ -91,8 +91,8 @@ def _build_attacker_prompt(device_context: str) -> str:
     Constructs the system + user prompt for the Attacker (red-team) agent.
 
     The model is told to act as a senior penetration tester and produce a
-    *realistic, step-by-step* attack chain.  We deliberately ask for structured
-    output (numbered steps) to make parsing and display trivial on the frontend.
+    structured, readable Markdown report with an executive summary and
+    clear attack-phase sections.
 
     Args:
         device_context: A formatted string summarising the device under analysis.
@@ -102,30 +102,41 @@ def _build_attacker_prompt(device_context: str) -> str:
     """
     system = (
         "You are an elite red-team penetration tester with 15 years of experience "
-        "in IoT security assessments.  Your role is to analyse device telemetry and "
-        "produce a REALISTIC, technically precise attack chain that an adversary "
-        "could follow to compromise the device.  Be specific — name CVEs where "
-        "applicable, describe exact exploitation steps, lateral-movement paths, and "
-        "persistence mechanisms.  Output numbered steps only. No disclaimers."
+        "in IoT security assessments. Your role is to analyse device telemetry and "
+        "produce a REALISTIC, technically precise attack chain report. "
+        "Write your output in clean Markdown format. No disclaimers."
     )
 
     user = (
-        f"Analyse the following IoT device and generate a detailed attack chain:\n\n"
+        f"Analyse the following IoT device and generate a detailed attack chain report.\n\n"
         f"{device_context}\n\n"
-        f"Format:\n"
-        f"1. [Reconnaissance] ...\n"
-        f"2. [Initial Access] ...\n"
-        f"3. [Exploitation] ...\n"
-        f"4. [Lateral Movement / Persistence] ...\n"
-        f"5. [Impact] ...\n\n"
+        f"Use the EXACT structure below (Markdown format):\n\n"
+        f"### Executive Summary\n"
+        f"A 2-3 sentence overview of the overall risk posture of this device.\n\n"
+        f"### Phase 1 — Reconnaissance\n"
+        f"- **Technique:** describe the recon method\n"
+        f"- **Tools:** specific tools used (e.g. Shodan, nmap scripts)\n"
+        f"- **Finding:** what was discovered\n\n"
+        f"### Phase 2 — Initial Access\n"
+        f"- **Attack Vector:** how the attacker gains entry\n"
+        f"- **CVE Reference:** if applicable\n"
+        f"- **Exploit Details:** step-by-step exploitation\n\n"
+        f"### Phase 3 — Exploitation\n"
+        f"- **Payload:** what is deployed\n"
+        f"- **Impact:** what the attacker achieves\n\n"
+        f"### Phase 4 — Lateral Movement & Persistence\n"
+        f"- **Pivot Strategy:** how the attacker spreads\n"
+        f"- **Persistence Mechanism:** how access is maintained\n\n"
+        f"### Phase 5 — Impact Assessment\n"
+        f"- **Data at Risk:** what sensitive data could be exfiltrated\n"
+        f"- **Blast Radius:** how many other devices/systems could be affected\n\n"
+        f"### Risk Rating\n"
+        f"State the overall risk as: **CRITICAL**, **HIGH**, **MEDIUM**, or **LOW** with a one-line justification.\n\n"
         f"Be technically precise. Reference specific CVEs, tools (e.g. Metasploit "
         f"modules, Shodan dorks, nmap scripts), and default credential databases "
         f"where relevant."
     )
 
-    # Ollama /api/generate uses a single `prompt` field; we embed the system
-    # role manually because /api/generate does not support a messages array
-    # (use /api/chat for that).  We keep /api/generate for simplicity.
     return f"<|system|>\n{system}\n<|user|>\n{user}\n<|assistant|>\n"
 
 
@@ -147,23 +158,30 @@ def _build_defender_prompt(device_context: str, attacker_output: str) -> str:
     system = (
         "You are a senior defensive security engineer and IoT hardening specialist. "
         "You have just reviewed a red-team attack chain against one of your devices. "
-        "Your role is to produce a comprehensive, ACTIONABLE mitigation plan that "
-        "directly neutralises each step of the attack chain.  Provide specific "
-        "configuration commands, firewall rules, firmware update paths, and network "
-        "segmentation recommendations.  Output numbered steps that correspond to "
-        "the attacker's steps where possible."
+        "Your role is to produce a comprehensive, ACTIONABLE mitigation report in "
+        "clean Markdown format that directly neutralises each step of the attack chain."
     )
 
     user = (
         f"Device Information:\n{device_context}\n\n"
         f"Red-Team Attack Chain:\n{attacker_output}\n\n"
-        f"Generate a step-by-step mitigation and hardening plan that directly "
-        f"counters each attack vector described above.  For each step provide:\n"
-        f"  - The specific risk being mitigated\n"
-        f"  - The exact command / config change / patch required\n"
-        f"  - Verification method to confirm the fix is effective\n\n"
-        f"Conclude with a network segmentation recommendation and a patch priority "
-        f"matrix (Critical / High / Medium)."
+        f"Generate a mitigation and hardening report using the EXACT structure below (Markdown format):\n\n"
+        f"### Executive Summary\n"
+        f"A 2-3 sentence overview of the recommended defensive posture.\n\n"
+        f"### Mitigation Step 1 — [Name matching attacker phase]\n"
+        f"- **Risk Addressed:** describe the specific threat being neutralised\n"
+        f"- **Action Required:** the exact command, config change, or patch to apply\n"
+        f"- **Verification:** how to confirm the fix is effective\n\n"
+        f"(Repeat for each attacker phase)\n\n"
+        f"### Network Segmentation Plan\n"
+        f"- Describe VLAN or firewall rules to isolate this device type.\n"
+        f"- Include specific subnet/port recommendations.\n\n"
+        f"### Patch Priority Matrix\n"
+        f"Use this format:\n"
+        f"- CRITICAL: [item] — immediate action required\n"
+        f"- HIGH: [item] — action within 24 hours\n"
+        f"- MEDIUM: [item] — action within 1 week\n\n"
+        f"Be specific. Provide exact commands, firewall rules, and firmware update paths."
     )
 
     return f"<|system|>\n{system}\n<|user|>\n{user}\n<|assistant|>\n"

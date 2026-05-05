@@ -5,14 +5,15 @@ Real network discovery service using python-nmap.
 
 Uses a **two-phase scan strategy** for speed:
   Phase 1 — Fast ping sweep (-sn -T5) to find alive hosts.
-  Phase 2 — Deep scan (-O -sV) only on the alive hosts found in Phase 1,
-            with a per-host timeout to prevent hangs.
+  Phase 2 — Deep identification scan (-sV -sC -O) only on alive hosts,
+            using NSE scripts for rich device fingerprinting.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Any
 
 import nmap
@@ -20,7 +21,8 @@ import nmap
 logger = logging.getLogger("iotguard.scanner")
 
 # Maximum time (seconds) Nmap may spend on a single host during the deep scan.
-_HOST_TIMEOUT = "30s"
+# Raised to 60s to allow NSE scripts (http-title, upnp-info, etc.) to complete.
+_HOST_TIMEOUT = "60s"
 
 
 def _phase1_discover_alive(nm: nmap.PortScanner, network_cidr: str) -> list[str]:
@@ -66,17 +68,120 @@ def _phase1_discover_alive(nm: nmap.PortScanner, network_cidr: str) -> list[str]
     return alive
 
 
+def _extract_script_metadata(host_data: dict) -> str:
+    """
+    Extracts useful device identification strings from Nmap NSE script output.
+
+    NSE scripts like http-title, http-server-header, snmp-sysdescr, and
+    upnp-info produce human-readable strings that reliably identify device
+    types (e.g., "Hikvision DVR", "Philips Hue", "Canon MG5700 series").
+
+    Returns a pipe-separated string of key findings, or empty string if none.
+    """
+    metadata_parts: list[str] = []
+
+    # Per-host scripts (e.g. upnp-info, smb-os-discovery)
+    host_scripts = host_data.get("hostscript", [])
+    for script in host_scripts:
+        name = script.get("id", "")
+        output = (script.get("output") or "").strip()
+        if not output:
+            continue
+        # Truncate very long outputs; take first meaningful line
+        first_line = output.split("\n")[0].strip()
+        if len(first_line) > 2:
+            metadata_parts.append(f"{name}: {first_line}")
+
+    # Per-port scripts (e.g. http-title, banner)
+    for proto in ["tcp", "udp"]:
+        ports_data = host_data.get(proto, {})
+        for port_num, port_info in ports_data.items():
+            script_data = port_info.get("script", {})
+            for script_name, output in script_data.items():
+                output = (output or "").strip()
+                if not output:
+                    continue
+                first_line = output.split("\n")[0].strip()
+                if len(first_line) > 2:
+                    metadata_parts.append(f"{script_name}:{port_num}: {first_line}")
+
+    return " | ".join(metadata_parts[:8])  # cap to 8 entries to stay concise
+
+
+def _identify_device(
+    vendor_str: str | None, os_match: str | None, script_metadata: str | None, open_ports: list[dict]
+) -> tuple[str | None, str | None]:
+    """
+    Heuristic engine to determine specific device type and OS version.
+    """
+    device_type = "Unknown Device"
+    os_version = "Unknown"
+
+    metadata = (script_metadata or "").lower()
+    os_str = (os_match or "").lower()
+    vendor = (vendor_str or "").lower()
+    port_nums = [p["port"] for p in open_ports]
+    services = [p["service"].lower() for p in open_ports]
+
+    # ── 1. Device Type Heuristics ──────────────────────────────────────────
+    if any(s in ["rtsp", "ippp"] for s in services) or "camera" in metadata or "hikvision" in vendor:
+        device_type = "Smart Camera"
+    elif any(s in ["upnp", "dlna"] for s in services) or "hue" in metadata or "bridge" in metadata:
+        device_type = "IoT Hub"
+    elif 9100 in port_nums or "printer" in metadata or "hp" in vendor:
+        device_type = "Printer"
+    elif "thermostat" in metadata or "nest" in metadata:
+        device_type = "Smart Thermostat"
+    elif "echo" in metadata or "alexa" in metadata or "google home" in metadata:
+        device_type = "Smart Speaker"
+    elif "windows" in os_str:
+        device_type = "Workstation"
+    elif "android" in os_str or "ios" in os_str or "iphone" in metadata:
+        device_type = "Mobile Device"
+    elif "openwrt" in os_str or "dd-wrt" in os_str or 53 in port_nums:
+        device_type = "Router / Gateway"
+    elif "linux" in os_str:
+        device_type = "Linux Server / Computer"
+    elif "vxworks" in os_str or "freertos" in os_str:
+        device_type = "Embedded IoT Device"
+
+    # ── 2. OS Version Heuristics ───────────────────────────────────────────
+    # Try to find common version patterns like "Linux 5.4", "Windows 11", "Android 12"
+    version_match = re.search(r"(\d+(\.\d+)+|\s\d+)", os_match or "")
+    if version_match:
+        os_version = version_match.group(1).strip()
+    
+    # Refine Windows version
+    if "windows 11" in os_str:
+        os_version = "11"
+    elif "windows 10" in os_str:
+        os_version = "10"
+    
+    # Refine OpenWrt version
+    if "openwrt" in os_str:
+        ovm = re.search(r"openwrt\s(\d+\.\d+)", os_str)
+        if ovm:
+            os_version = ovm.group(1)
+
+    return device_type, os_version
+
+
 def _phase2_deep_scan(
     nm: nmap.PortScanner, alive_hosts: list[str]
 ) -> list[dict]:
     """
-    Phase 2: Run service / OS detection only on hosts known to be alive.
-    Uses -Pn (skip host discovery — we already know they're up) and
-    --host-timeout to cap time per host.
+    Phase 2: Run comprehensive service/OS detection on hosts known to be alive.
+
+    Improvements over the previous fast scan:
+      - Removed -F (fast/top-100 ports) → now scans top 1000 ports
+      - Added -sC (default NSE scripts) → extracts HTTP titles, device banners,
+        UPnP info, SNMP descriptions, and more for precise device identification
+      - --version-intensity 7 → maximum version probe depth
+      - Host timeout raised to 60s to allow NSE scripts to complete
     """
     targets = " ".join(alive_hosts)
     logger.info(
-        "🔬 Phase 2: Deep scan on %d host(s): %s …",
+        "🔬 Phase 2: Deep identification scan on %d host(s): %s …",
         len(alive_hosts),
         targets,
     )
@@ -85,12 +190,13 @@ def _phase2_deep_scan(
         nm.scan(
             hosts=targets,
             arguments=(
-                "-Pn "           # Skip discovery, we know they're alive
-                "-sV "           # Service version detection
-                "-O "            # OS fingerprinting
-                "-F "            # Fast — top 100 ports only
-                "--open "        # Only report open ports
-                "-T4 "           # Aggressive timing
+                "-Pn "              # Skip discovery — hosts confirmed alive in Phase 1
+                "-sV "              # Service/version detection
+                "-sC "              # Default NSE scripts (http-title, banner, upnp-info, etc.)
+                "-O "               # OS fingerprinting
+                "--version-intensity 7 "   # Maximum version probe depth
+                "--open "           # Only report open ports
+                "-T4 "              # Aggressive timing
                 "--max-retries 1 "
                 f"--host-timeout {_HOST_TIMEOUT}"
             ),
@@ -109,46 +215,85 @@ def _phase2_deep_scan(
     devices: list[dict] = []
 
     for host in nm.all_hosts():
-        # Get basic info
-        mac = nm[host]["addresses"].get("mac", None)
+        host_data = nm[host]
+
+        # ── Basic info ────────────────────────────────────────────────────
+        mac = host_data["addresses"].get("mac", None)
 
         # Nmap often returns [{"name": "", "type": ""}] — treat empty names
         # as missing so we store NULL in the DB rather than an empty string.
         raw_hostname = (
-            nm[host]["hostnames"][0]["name"]
-            if nm[host]["hostnames"]
+            host_data["hostnames"][0]["name"]
+            if host_data["hostnames"]
             else None
         )
-        hostname = raw_hostname or None
+        hostname = raw_hostname if raw_hostname else None
 
-        # Extract OS fingerprint (take the highest accuracy match)
+        # ── OS fingerprint ───────────────────────────────────────────────
+        # Take the highest accuracy match; fall back to vendor from MAC OUI.
         os_match = None
-        if "osmatch" in nm[host] and len(nm[host]["osmatch"]) > 0:
-            os_match = nm[host]["osmatch"][0]["name"]
+        if "osmatch" in host_data and len(host_data["osmatch"]) > 0:
+            os_match = host_data["osmatch"][0]["name"]
 
-        # Extract open ports
+        # ── MAC Vendor (OUI lookup built into Nmap) ──────────────────────
+        mac_vendor = host_data["addresses"].get("vendor", {})
+        vendor_str = None
+        if mac and mac_vendor:
+            vendor_str = mac_vendor.get(mac)
+
+        # ── NSE Script metadata ──────────────────────────────────────────
+        # Key improvement: capture device-specific strings from HTTP titles,
+        # UPnP, SNMP, banners etc. to identify device type and software config.
+        script_metadata = _extract_script_metadata(host_data)
+
+        # Build a composite OS/device description combining all available signals
+        device_description_parts = []
+        if os_match:
+            device_description_parts.append(os_match)
+        if vendor_str:
+            device_description_parts.append(f"Vendor: {vendor_str}")
+        if script_metadata:
+            device_description_parts.append(script_metadata)
+
+        final_os_fingerprint = " | ".join(device_description_parts) if device_description_parts else None
+
+        # ── Open Ports ───────────────────────────────────────────────────
         open_ports = []
-        for proto in nm[host].all_protocols():
-            for port in nm[host][proto]:
-                state = nm[host][proto][port]["state"]
+        for proto in host_data.all_protocols():
+            for port in host_data[proto]:
+                state = host_data[proto][port]["state"]
                 if state == "open":
-                    svc = nm[host][proto][port]
+                    svc = host_data[proto][port]
+                    # Combine product + version + extrainfo for richer banners
+                    version = svc.get("version", "") or ""
+                    extrainfo = svc.get("extrainfo", "") or ""
+                    product = svc.get("product", "") or ""
+                    banner_parts = [p for p in [product, version, extrainfo] if p]
+                    banner = " ".join(banner_parts) or None
+
                     open_ports.append(
                         {
                             "port": port,
                             "proto": proto,
                             "service": svc.get("name", "unknown"),
                             "state": state,
-                            "banner": svc.get("version", "") or None,
+                            "banner": banner,
                         }
                     )
+
+        # ── Enhanced Identification ──────────────────────────────────────
+        device_type, os_version = _identify_device(
+            vendor_str, os_match, script_metadata, open_ports
+        )
 
         devices.append(
             {
                 "ip": host,
                 "mac": mac,
-                "os": os_match,
+                "os": final_os_fingerprint,
                 "hostname": hostname,
+                "device_type": device_type,
+                "os_version": os_version,
                 "open_ports": open_ports,
             }
         )
@@ -174,7 +319,7 @@ def _run_nmap_scan(network_cidr: str) -> list[dict]:
         logger.warning("⚠️  No alive hosts found on %s.", network_cidr)
         return []
 
-    # ── Phase 2: deep scan alive hosts ────────────────────────────────────
+    # ── Phase 2: deep identification scan on alive hosts ──────────────────
     devices = _phase2_deep_scan(nm, alive)
 
     logger.info("✅ Scan complete. Found %d active device(s).", len(devices))
